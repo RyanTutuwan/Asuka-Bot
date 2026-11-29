@@ -1,0 +1,244 @@
+from importlib.metadata import files
+import re
+import requests
+from io import BytesIO
+from slack_bolt import app
+import database
+import calendar_sync
+import greetings
+def register_messaging(app):
+    @app.message(re.compile(r'@bande', re.IGNORECASE))
+    def ask_bande(message, say):
+        reply(message, say, text=f'Did you mean <@U06FGKN5MNJ>? If so I would also like a ride. Unit-02 is getting repaired rn. Banged it up killing this sick ass angel')
+
+    @app.message(re.compile(r'auska', re.IGNORECASE))
+    def wrong_name(message, say):
+        say(text="you spelled it wrong",thread_ts=message["ts"])
+
+    @app.message(re.compile(r'germany', re.IGNORECASE))
+    def germany(message, say):
+        reply(message, say, text=f'Kommt ihr auch aus Deutschland?')
+
+    @app.message(re.compile(r'snizz', re.IGNORECASE))
+    def snizz(message, say):
+        reply(message, say, text=f'what is snizz')
+
+    @app.event("app_mention")
+    def bot_call(event, say):
+        reply(event, say, text=f'hello im asuka langley soryu and I eva unit 02 and I am a very good pilot and I am very good at fighting angels. I think I do stuff around here')
+
+    
+    @app.message(re.compile(r"^(?!\s*!).*", re.IGNORECASE))
+    def greet_asuka(message, say):
+        text = message.get("text", "")
+
+        response = greetings.detect_greeting(text)
+
+        if response:
+            if message["user"] == "U0ABPRAG8TV":
+                response = "Hey rei"
+            elif message["user"] == "U06FP5T3EDR":
+                response = "Hey fartcon"
+
+            reply(message, say, response)
+
+    @app.message(re.compile(r'ryan', re.IGNORECASE))
+    def joy_cat(message,say):
+        reply(message, say, text=f':joycat:')
+
+    @app.message(re.compile(r'^!feature\b', re.IGNORECASE))
+    def text_feature_request(message, say):
+        request = re.sub(r'^!feature\b', '', message["text"], flags=re.IGNORECASE).strip()
+        if not request:
+            reply(message, say, text=f'Please tell me the feature you want!')
+            return
+        
+        database.add_feature_request(request, message["user"], message["channel"])
+
+        reply(message, say, text=f'Feature request saved! Thanks for the idea.')
+
+
+
+
+
+    @app.message(re.compile(r"^!whoredom\b", re.IGNORECASE))
+    def archive(message, say):
+        message_text = re.sub(r"^!whoredom\b","",message.get("text", ""),flags=re.IGNORECASE ).strip()
+        user_id = message["user"]
+        channel_id = message["channel"]
+        created_at = message.get("ts", None)
+        files = message.get("files", [])
+        file_id = files[0]["id"] if files else None
+        
+        if not message_text and not files:
+            reply(message, say, "dude what do you want")
+            return
+        database.add_archive(message_text, file_id, channel_id, user_id, created_at)
+
+        if len(files) > 1 :
+            reply(message,say, "I only stored the first file you sent")
+        elif file_id:
+            reply(message,say,"I got your file")
+        else:
+            reply(message,say,"i got it")
+
+
+    @app.command("/whoredom")
+    def whoredom(ack,body,client,respond):
+        ack()
+        memory = database.get_archive()
+        if body["user_id"] != "U0ABPRAG8TV":
+            respond("dude what do you want")
+            return 
+        elif not memory:
+            respond("archive is empty right now")
+            return
+
+        archive_id = memory[0]
+        message_text = memory[1] or ""
+        file_id = memory[2]
+        channel_id = body["channel_id"]
+
+        try:
+            if file_id:
+                file_info = client.files_info(file=file_id)["file"]
+
+                file_url = file_info.get("url_private_download") or file_info["url_private"]
+
+                response = requests.get(
+                    file_url,
+                    headers={"Authorization": f"Bearer {client.token}"}
+                )
+                response.raise_for_status()
+
+                client.files_upload_v2(
+                    file=BytesIO(response.content),
+                    filename=file_info["name"],
+                    channel=channel_id,
+                    initial_comment=message_text or "_Asuka resurfaced a memory_"
+                )
+
+            else:
+                client.chat_postMessage(
+                    channel=channel_id,
+                    text=message_text
+                )
+
+        except Exception as e:
+            respond(f"Couldn't send that memory: {e}")
+            return
+
+        respond("memory resurfaced")
+
+
+
+    @app.command("/asuka")
+    def larp(ack,body,client,respond):
+        ack()
+
+        text = body["text"].strip()
+
+        if not text or body["user_id"] != "U0ABPRAG8TV":
+            respond("dude what do you want")
+            return
+
+        client.chat_postMessage(channel=body["channel_id"], text=text)
+
+    @app.command('/feature')
+    def feature_request(ack, body, respond):
+        ack()
+        request = body["text"].strip()
+        if not request:
+            command_reply(body, respond, "tell me the feature you want!")
+            return
+        
+        database.add_feature_request(request, body["user_id"], body["channel_id"])
+
+        command_reply(body, respond, "Feature request saved! Thanks for the idea.")
+
+    @app.command('/addevent')
+    def add_event(ack, body, respond):
+        ack()
+    
+        request = body["text"].strip()
+        if not request:
+            command_reply(body, respond, "Please provide event details in the format: `name | description | date`")
+            return
+        details = request.split('|')
+        if len(details) != 3:
+            command_reply(body, respond, "Please provide event details in the format: `name | description | date`")
+            return
+        event_date = database.convert_to_utc(details[2].strip())
+        if not event_date:
+            command_reply(body, respond, "I couldnt understand the date. Try something like `tomorrow at 7 PM`.")
+            return
+        database.add_event(details[0].strip(), details[1].strip(), event_date, body["user_id"], body["channel_id"])
+        command_reply(body, respond, "event added!")
+
+    @app.command('/upcomingevents')
+    def upcoming_events(ack, body, respond):
+        ack()
+        database.delete_expired_events()
+        calendar_sync.sync_calendar_events()
+        events = database.get_upcoming_events()
+        if not events:
+            command_reply(body, respond, "no upcoming events found")
+            return
+        response_text = "Upcoming Events:\n"
+        for event in events:
+            response_text += f"- ID: {event[0]} | *{event[1]}* on {database.format_event_date(event[3])}: {event[2]}\n"
+        command_reply(body, respond, response_text)
+
+    @app.command('/change_event_time')
+    def change_event_time(ack, body, respond):
+        ack()
+        request = body["text"].strip()
+        if not request:
+            command_reply(body, respond, "Please provide event details in the format: `event_id | new_date`")
+            return
+        details = request.split('|')
+        if len(details) != 2:
+            command_reply(body, respond, "Please provide event details in the format: `event_id | new_date`")
+            return
+        event_id = details[0].strip()
+        new_date = details[1].strip()
+        if not event_id.isdigit():
+            command_reply(body, respond, "Please provide a valid event ID.")
+            return
+        new_event_date = database.convert_to_utc(new_date)
+        if not new_event_date:
+            command_reply(body, respond, "I couldnt understand the date. Try something like `tomorrow at 7 PM`.")
+            return
+        updated = database.update_event_time(int(event_id), new_event_date, body["user_id"])
+        if updated: 
+            command_reply(body, respond, "updated")
+        else:
+            command_reply(body, respond, "you dont have anything to hide")
+
+    @app.command('/deleteevent')
+    def delete_event(ack, body, respond):
+        ack()
+        event_id = body["text"].strip()
+        if not event_id.isdigit():
+            command_reply(body, respond, "Please provide an event ID.")
+            return
+
+        deleted = database.delete_event(int(event_id), body["user_id"])
+        if deleted:
+            command_reply(body, respond, "event deleted")
+        else:
+            command_reply(body, respond, "you dont have anything to hide")
+
+
+
+
+    def reply(message, say, text):
+        if message.get("thread_ts"):
+           say(text=text, thread_ts=message["thread_ts"])
+        else:
+           say(text=text)
+    def command_reply(body, respond, text):
+        if body.get("thread_ts"):
+            respond(text=text, thread_ts=body["thread_ts"])
+        else:
+            respond(text=text)

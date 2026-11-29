@@ -1,0 +1,29 @@
+[project]
+name = "asuka-bot"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Ryan", email = "bobbosd7@gmail.com" }
+]
+requires-python = ">=3.15"
+dependencies = [
+    "apscheduler>=3.10,<4",
+    "bs4>=0.0.2",
+    "dateparser>=1.5.1",
+    "google-api-python-client>=2.202.0",
+    "google-auth-httplib2>=0.4.4",
+    "google-auth-oauthlib>=1.5.0",
+    "python-dotenv>=1.2.4",
+    "rapidfuzz>=3.14.6",
+    "requests>=2.34.2",
+    "slack-bolt>=1.30.0",
+    "slack-sdk>=3.48.0",
+]
+
+[project.scripts]
+asuka-bot = "asuka_bot:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
