@@ -43,8 +43,9 @@ def register_messaging(app):
             reply(message, say, response)
 
     @app.message(re.compile(r'ryan', re.IGNORECASE))
-    def joy_cat(message,say):
-        reply(message, say, text=f':joycat:')
+    def ryan(message, say):
+        print("im here")
+        reply(message, say, text=f':joy_cat:')
 
     @app.message(re.compile(r'^!feature\b', re.IGNORECASE))
     def text_feature_request(message, say):
