@@ -42,7 +42,7 @@ def register_messaging(app):
 
             reply(message, say, response)
 
-    @app.message(re.compile(r'ryan', re.IGNORECASE))
+    @app.message(re.compile(r':joy_cat:', re.IGNORECASE))
     def ryan(message, say):
         print("im here")
         reply(message, say, text=f':joy_cat:')
