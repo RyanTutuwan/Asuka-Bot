@@ -1,11 +1,14 @@
 from importlib.metadata import files
 import re
+from bs4 import BeautifulSoup
 import requests
 from io import BytesIO
 from slack_bolt import app
 import database
 import calendar_sync
 import greetings
+import memory_schedule
+import requests
 def register_messaging(app):
     @app.message(re.compile(r'@bande', re.IGNORECASE))
     def ask_bande(message, say):
@@ -27,32 +30,16 @@ def register_messaging(app):
     def bot_call(event, say):
         reply(event, say, text=f'hello im asuka langley soryu and I eva unit 02 and I am a very good pilot and I am very good at fighting angels. I think I do stuff around here')
 
-    
-    @app.message(re.compile(r"^(?!\s*!).*", re.IGNORECASE))
-    def greet_asuka(message, say):
-        text = message.get("text", "")
 
-        response = greetings.detect_greeting(text)
-
-        if response:
-            if message["user"] == "U0ABPRAG8TV":
-                response = "Hey rei"
-            elif message["user"] == "U06FP5T3EDR":
-                response = "Hey fartcon"
-
-            reply(message, say, response)
-
-    @app.event("message")
-    def repeat_slackbot_response(body, logger, say):
-        event = body.get("event", {})
-
-        if event.get("subtype") != "slackbot_response":
+    @app.message(re.compile(r"ryan", re.IGNORECASE))
+    def name_handler(message, say):
+        if message.get("subtype") == "slackbot_response":
             return
 
-        text = event.get("text", "")
+        if message.get("bot_id"):
+            return
 
-        if text:
-            reply(event, say, text=text)
+        reply(message, say, text=":joycat:")
             
     @app.message(re.compile(r'^!feature\b', re.IGNORECASE))
     def text_feature_request(message, say):
@@ -67,6 +54,30 @@ def register_messaging(app):
 
 
 
+    def check_internet():
+        try:
+            response = requests.get("http://vending.psiugt.com/",timeout = 10)
+            response.raise_for_status()
+
+            soup = BeautifulSoup(response.text,"html.parser")
+            text = soup.get_text(separator= " ", strip=True)
+
+
+            if "down" in text.lower():
+                return True
+        except requests.RequestException as e:
+            print("error checking site")
+        return False
+    @app.message(re.compile(r'wifi|wi-fi|internet|connection|network|eduroam', re.IGNORECASE))
+    def is_internet_down(message, say):
+        text = message.get("text", "")
+        if "asuka" in text.lower() or ("down" in text.lower() or "running" in text.lower() or "broken" in text.lower() or "is there" in text.lower() or "wi-fi" in text.lower() or "eduroam" in text.lower()):
+            status = check_internet()
+            if status:
+               say(text=f'yes the internet is down',thread_ts=message["ts"])
+            else:
+                say(text=f'no its running. dont bother me', thread_ts=message["ts"])
+            
 
 
     @app.message(re.compile(r"^!whoredom\b", re.IGNORECASE))
@@ -89,7 +100,20 @@ def register_messaging(app):
             reply(message,say,"I got your file")
         else:
             reply(message,say,"i got it")
+            
+    @app.command("/nextmemory")
+    def time_until_next_memory(ack, body, respond):
+        ack()
 
+        next_memory_time = memory_schedule.get_next_memory_time()
+
+        if next_memory_time:
+            respond(
+                f"Asuka's next memory is scheduled for "
+                f"{next_memory_time.strftime('%Y-%m-%d %H:%M:%S %Z')}."
+            )
+        else:
+            respond("No memory is currently scheduled.")
 
     @app.command("/whoredom")
     def whoredom(ack,body,client,respond):
@@ -237,14 +261,29 @@ def register_messaging(app):
         else:
             command_reply(body, respond, "you dont have anything to hide")
 
+    
+    @app.message(re.compile(r"^(?!\s*!).*", re.IGNORECASE))
+    def greet_asuka(message, say):
+        text = message.get("text", "")
+
+        response = greetings.detect_greeting(text)
+
+        if response:
+            if message["user"] == "U0ABPRAG8TV":
+                response = "Hey rei"
+            elif message["user"] == "U06FP5T3EDR":
+                response = "Hey fartcon"
+
+            reply(message, say, response)
+            
 
 
 
     def reply(message, say, text):
         if message.get("thread_ts"):
-           say(text=text, thread_ts=message["thread_ts"])
+            say(text=text, thread_ts=message["thread_ts"])
         else:
-           say(text=text)
+            say(text=text)
     def command_reply(body, respond, text):
         if body.get("thread_ts"):
             respond(text=text, thread_ts=body["thread_ts"])

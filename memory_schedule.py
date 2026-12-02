@@ -15,7 +15,7 @@ scheduler = BackgroundScheduler(
 
 
 def schedule_next_memory(client):
-    delay = random.randint(24 * 60 * 60, 3 * 24 * 60 * 60)
+    delay = random.randint(24 * 60 * 60, 2 * 24 * 60 * 60)
 
     next_time = datetime.now(
         ZoneInfo("America/New_York")
@@ -29,6 +29,7 @@ def schedule_next_memory(client):
         id="archive_sender",
         replace_existing=True
     )
+
 
     print(f"Asuka's next memory is scheduled in {delay // 60} minutes.")
 
@@ -92,3 +93,11 @@ def start_memory_scheduler(client):
         scheduler.start()
 
     schedule_next_memory(client)
+
+def get_next_memory_time():
+    job = scheduler.get_job("archive_sender")
+
+    if job:
+        return job.next_run_time
+
+    return None
