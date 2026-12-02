@@ -42,11 +42,18 @@ def register_messaging(app):
 
             reply(message, say, response)
 
-    @app.message(re.compile(r':joy_cat:', re.IGNORECASE))
-    def ryan(message, say):
-        print("im here")
-        reply(message, say, text=f':joy_cat:')
+    @app.event("message")
+    def repeat_slackbot_response(body, logger, say):
+        event = body.get("event", {})
 
+        if event.get("subtype") != "slackbot_response":
+            return
+
+        text = event.get("text", "")
+
+        if text:
+            reply(event, say, text=text)
+            
     @app.message(re.compile(r'^!feature\b', re.IGNORECASE))
     def text_feature_request(message, say):
         request = re.sub(r'^!feature\b', '', message["text"], flags=re.IGNORECASE).strip()
