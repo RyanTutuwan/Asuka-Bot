@@ -1,5 +1,7 @@
 from importlib.metadata import files
+import logging
 import re
+import sqlite3
 from bs4 import BeautifulSoup
 import requests
 from io import BytesIO
@@ -9,6 +11,13 @@ import calendar_sync
 import greetings
 import memory_schedule
 import requests
+from google.auth.exceptions import GoogleAuthError
+from googleapiclient.errors import HttpError
+from httplib2.error import HttpLib2Error
+
+logger = logging.getLogger(__name__)
+
+
 def register_messaging(app):
     @app.message(re.compile(r'@bande', re.IGNORECASE))
     def ask_bande(message, say):
@@ -29,6 +38,109 @@ def register_messaging(app):
     @app.event("app_mention")
     def bot_call(event, say):
         reply(event, say, text=f'hello im asuka langley soryu and I eva unit 02 and I am a very good pilot and I am very good at fighting angels. I think I do stuff around here')
+
+    
+
+    #HOLIDAYUPDATE
+
+    @app.message(re.compile(r"christmas", re.IGNORECASE))
+    def christmas(message, say):
+        reply(message, say, text=f'Merry Christmas!')
+    
+    @app.message(re.compile(r"^nice\s+(.+)$", re.IGNORECASE))
+    def add_nice_list(message, say):
+        text = message.get("text", "")
+        if message["user"] != "U0ABPRAG8TV":
+            return
+        match = re.match(r"^nice\s+(.+)$", text, re.IGNORECASE)
+        if not match or not match.group(1).strip():
+            reply(message, say, text="Please provide a name after `nice`.")
+            return
+        name = match.group(1).strip()
+        database.add_santa(name, 1)
+        reply(message, say, text=f'Added them')
+
+    @app.message(re.compile(r"^naughty\s+(.+)$", re.IGNORECASE))
+    def add_naughty_list(message, say):
+        text = message.get("text", "")
+        if message["user"] != "U0ABPRAG8TV":
+            reply(message, say, text="hi")
+            return
+        match = re.match(r"^naughty\s+(.+)$", text, re.IGNORECASE)
+        if not match or not match.group(1).strip():
+            reply(message, say, text="Please provide a name after `naughty`.")
+            return
+        name = match.group(1).strip()
+        database.add_santa(name, 0)
+        reply(message, say, text=f'Added them')
+
+
+    @app.message(re.compile(r"get nice list", re.IGNORECASE))
+    def get_nice_list(message, say):
+        if message["user"] != "U0ABPRAG8TV":
+            reply(message, say, text="hi")
+            return
+        nice_list = database.get_nice_list()
+        if not nice_list:
+            reply(message, say, text=f'No one is on the nice list')
+            return
+        response_text = [name for _, name, _ in nice_list]
+        reply(message, say, text=f'Nice list: {", ".join(response_text)}')
+
+    @app.message(re.compile(r"get naughty list", re.IGNORECASE))
+    def get_naughty_list(message, say):
+        if message["user"] != "U0ABPRAG8TV":
+            reply(message, say, text="hi")
+            return
+        naughty_list = database.get_naughty_list()
+        if not naughty_list:
+            reply(message, say, text=f'No one is on the naughty list')
+            return
+        response_text = [name for _, name, _ in naughty_list]
+        reply(message, say, text=f'Naughty list: {", ".join(response_text)}')
+
+    @app.message(re.compile(r"^r?switch\b", re.IGNORECASE))
+    def switch_list(message, say):
+        if message.get("user") != "U0ABPRAG8TV":
+            return
+        name = re.sub(
+            r"^r?switch\b",
+            "",
+            message.get("text", ""),
+            flags=re.IGNORECASE,
+        ).strip()
+        if not name:
+            reply(message, say, text="Please provide a name to switch.")
+            return
+        if database.update_santa_status_by_name(name):
+            reply(message, say, text=f'I switched {name}')
+        else:
+            reply(
+                message,
+                say,
+                text=f"I couldn't switch {name}; the name must match exactly one entry.",
+            )
+
+    #HOLIDAYUPDATE
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
     @app.message(re.compile(r"ryan", re.IGNORECASE))
@@ -211,12 +323,29 @@ def register_messaging(app):
     def upcoming_events(ack, body, respond):
         ack()
         database.delete_expired_events()
-        calendar_sync.sync_calendar_events()
+        sync_failed = False
+        try:
+            calendar_sync.sync_calendar_events()
+        except (GoogleAuthError, HttpError, HttpLib2Error, OSError, sqlite3.Error):
+            logger.exception("Failed to sync Google Calendar for /upcomingevents")
+            sync_failed = True
+
         events = database.get_upcoming_events()
         if not events:
-            command_reply(body, respond, "no upcoming events found")
+            if sync_failed:
+                command_reply(
+                    body,
+                    respond,
+                    "I couldn't refresh Google Calendar, and no saved upcoming events are available.",
+                )
+            else:
+                command_reply(body, respond, "no upcoming events found")
             return
-        response_text = "Upcoming Events:\n"
+        response_text = (
+            "Google Calendar couldn't refresh; showing saved events:\n"
+            if sync_failed
+            else "Upcoming Events:\n"
+        )
         for event in events:
             response_text += f"- ID: {event[0]} | *{event[1]}* on {database.format_event_date(event[3])}: {event[2]}\n"
         command_reply(body, respond, response_text)

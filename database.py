@@ -63,7 +63,15 @@ def initialize_database():
         collected_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
         """)
-    
+
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS santa (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT,
+            status INTEGER DEFAULT 0
+
+            )
+            """)
 
 
 
@@ -71,7 +79,104 @@ def initialize_database():
     connection.commit()
     connection.close()
 
+def add_santa(name, status):
+    connection = sqlite3.connect("asuka.db")
 
+    connection.execute("""
+        INSERT INTO santa (name, status)
+        VALUES (?, ?)
+    """, (name, status))
+
+    santa_id = connection.execute("SELECT last_insert_rowid()").fetchone()[0]
+    connection.commit()
+    connection.close()
+    return santa_id
+def delete_santa(santa_id):
+    connection = sqlite3.connect("asuka.db")
+
+    cursor = connection.execute("""
+        DELETE FROM santa
+        WHERE id = ?
+    """, (santa_id,))
+
+    connection.commit()
+    deleted = cursor.rowcount > 0
+    connection.close()
+
+    return deleted
+def delete_santa_by_name(name):
+    connection = sqlite3.connect("asuka.db")
+
+    cursor = connection.execute("""
+        DELETE FROM santa
+        WHERE name = ?
+    """, (name,))
+
+    connection.commit()
+    deleted = cursor.rowcount > 0
+    connection.close()
+
+    return deleted
+def update_santa_status(santa_id, status):
+    connection = sqlite3.connect("asuka.db")
+
+    cursor = connection.execute("""
+        UPDATE santa
+        SET status = ?
+        WHERE id = ?
+    """, (status, santa_id))
+
+    connection.commit()
+    updated = cursor.rowcount > 0
+    connection.close()
+
+    return updated
+def update_santa_status_by_name(name):
+    connection = sqlite3.connect("asuka.db")
+
+    cursor = connection.execute("""
+        UPDATE santa
+        SET status = CASE WHEN status = 1 THEN 0 ELSE 1 END
+        WHERE id = (
+            SELECT MIN(id)
+            FROM santa
+            WHERE TRIM(name) COLLATE NOCASE = TRIM(?) COLLATE NOCASE
+            HAVING COUNT(*) = 1
+        )
+    """, (name,))
+
+    connection.commit()
+    updated = cursor.rowcount > 0
+    connection.close()
+
+    return updated
+
+def get_nice_list():
+    connection = sqlite3.connect("asuka.db")
+    cursor = connection.execute("""
+        SELECT id, name, status
+        FROM santa
+        WHERE status = 1
+        ORDER BY id
+    """)
+
+    santa_list = cursor.fetchall()
+    connection.close()
+
+    return santa_list
+def get_naughty_list():
+    connection = sqlite3.connect("asuka.db")
+    cursor = connection.execute("""
+        SELECT id, name, status
+        FROM santa
+        WHERE status = 0
+        ORDER BY id
+    """)
+
+    santa_list = cursor.fetchall()
+    connection.close()
+
+    return santa_list
 def add_archive(message_text, file_id, channel_id, user_id, created_at):
     connection = sqlite3.connect("asuka.db")
 
@@ -247,3 +352,5 @@ def delete_archive(archive_id):
 
     connection.commit()
     connection.close()
+
+    
