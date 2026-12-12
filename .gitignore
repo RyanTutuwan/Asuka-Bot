@@ -8,5 +8,11 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Local secrets and credentials
+.env
+.env.*
+!.env.example
+token.json
+token.json.*
 credentials.json
-token.json.env
