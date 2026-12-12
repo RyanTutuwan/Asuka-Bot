@@ -1,3 +1,4 @@
+from contextlib import closing
 import sqlite3
 from dateparser import parse
 from datetime import datetime
@@ -63,6 +64,13 @@ def initialize_database():
         collected_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
         """)
+
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS filelarp (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            file_id TEXT NOT NULL
+        )
+    """)
 
     connection.execute("""
         CREATE TABLE IF NOT EXISTS santa (
@@ -177,6 +185,18 @@ def get_naughty_list():
     connection.close()
 
     return santa_list
+
+def add_filelarp(file_id):
+    connection = sqlite3.connect("asuka.db")
+
+    connection.execute("""
+        INSERT INTO filelarp (file_id)
+        VALUES (?)
+    """, (file_id,))
+
+    connection.commit()
+    connection.close()
+
 def add_archive(message_text, file_id, channel_id, user_id, created_at):
     connection = sqlite3.connect("asuka.db")
 
@@ -352,5 +372,23 @@ def delete_archive(archive_id):
 
     connection.commit()
     connection.close()
+def get_filelarp():
+    with closing(sqlite3.connect("asuka.db")) as connection:
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            file = connection.execute("""
+                SELECT id, file_id
+                FROM filelarp
+                ORDER BY id ASC
+                LIMIT 1
+            """).fetchone()
+
+            if file:
+                connection.execute(
+                    "DELETE FROM filelarp WHERE id = ?",
+                    (file[0],),
+                )
+
+    return file[1] if file else None
 
     
