@@ -14,6 +14,7 @@ import requests
 from google.auth.exceptions import GoogleAuthError
 from googleapiclient.errors import HttpError
 from httplib2.error import HttpLib2Error
+from slack_sdk.errors import SlackApiError, SlackRequestError
 
 logger = logging.getLogger(__name__)
 
@@ -212,6 +213,22 @@ def register_messaging(app):
             reply(message,say,"I got your file")
         else:
             reply(message,say,"i got it")
+
+    @app.message(re.compile(r"^!filelarp\b", re.IGNORECASE))
+    def file_larp(message, say):
+        message_text = re.sub(r"^!filelarp\b","",message.get("text", ""),flags=re.IGNORECASE ).strip()
+        files = message.get("files", [])
+        file_id = files[0]["id"] if files else None
+
+        if not files or not file_id:
+            reply(message, say, "dude what do you want")
+            return
+        database.add_filelarp(file_id)
+
+        if len(files) > 1 :
+            reply(message,say, "I only stored the first file you sent")
+        else:
+            reply(message,say,"I got your file")
             
     @app.command("/nextmemory")
     def time_until_next_memory(ack, body, respond):
@@ -275,18 +292,43 @@ def register_messaging(app):
         respond("memory resurfaced")
 
 
-
     @app.command("/asuka")
     def larp(ack,body,client,respond):
         ack()
-
-        text = body["text"].strip()
-
-        if not text or body["user_id"] != "U0ABPRAG8TV":
+        if  body["user_id"] != "U0ABPRAG8TV":
             respond("dude what do you want")
             return
 
-        client.chat_postMessage(channel=body["channel_id"], text=text)
+        text = body["text"].strip()
+        file_id = database.get_filelarp()
+        if file_id:
+            try:
+                file_info = client.files_info(file=file_id)["file"]
+                file_url = file_info.get("url_private_download") or file_info["url_private"]
+                response = requests.get(
+                    file_url,
+                    headers={"Authorization": f"Bearer {client.token}"},
+                    timeout=30,
+                )
+                response.raise_for_status()
+
+                client.files_upload_v2(
+                    file=BytesIO(response.content),
+                    filename=file_info.get("name", "asuka-file"),
+                    channel=body["channel_id"],
+                    initial_comment=text,
+                )
+            except (requests.RequestException, SlackApiError, SlackRequestError) as error:
+                respond(f"Couldn't send that file: {error}")
+                return
+        else:
+            if not text:
+                respond("dude what do you want")
+                return
+            client.chat_postMessage(channel=body["channel_id"], text=text)
+    
+
+
 
     @app.command('/feature')
     def feature_request(ack, body, respond):

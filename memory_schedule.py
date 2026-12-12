@@ -62,7 +62,7 @@ def send_next_memory(client):
                 file=BytesIO(download_response.content),
                 filename=file_info.get("name", "archived-file"),
                 channel=channel_id,
-                initial_comment=message_text or "Asuka resurfaced a memory."
+                initial_comment=message_text or ""
             )
 
             if not upload_response.get("ok"):
@@ -71,7 +71,7 @@ def send_next_memory(client):
         else:
             message_response = client.chat_postMessage(
                 channel=channel_id,
-                text=message_text or "Asuka resurfaced a memory."
+                text=message_text or ""
             )
 
             if not message_response.get("ok"):

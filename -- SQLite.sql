@@ -1,2 +1,2 @@
 -- SQLite
-DELETE FROM archive WHERE id = 4
+DELETE FROM archive WHERE channel_id = "C0CMD7SDG2G"
