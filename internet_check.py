@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 
 CHANNEL_ID = "GFEDXNR2T"
 URL = "http://vending.psiugt.com/"
-TARGET = "down"
+TARGET = "error"
 
 def check_internet():
     try:
@@ -29,9 +29,9 @@ def monitor(client):
     while True:
         report = check_internet()
         if report and not outage_detected:
-            client.chat_postMessage(channel = CHANNEL_ID, text="internet's out")
+            client.chat_postMessage(channel = CHANNEL_ID, text="internet's down")
             outage_detected = True
         elif not report and outage_detected:
-            client.chat_postMessage(channel = CHANNEL_ID, text="internet is back")
+            client.chat_postMessage(channel = CHANNEL_ID, text="internet is up")
             outage_detected = False
         time.sleep(60)
