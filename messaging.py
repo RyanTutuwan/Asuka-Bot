@@ -176,7 +176,7 @@ def register_messaging(app):
             text = soup.get_text(separator= " ", strip=True)
 
 
-            if "down" in text.lower():
+            if "error" in text.lower():
                 return True
         except requests.RequestException as e:
             print("error checking site")
